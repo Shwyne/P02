@@ -7,73 +7,47 @@
 
 #define F_CPU 1000000UL
 
+//Taster
+#define SW 0u //Switch = unsigned int 0 ("u")
+#define MeinTaster ((~PINB & (1 << SW)) >> SW) 
+
+// Taster an PINB0 active-Low -> Inverted PINB = MeinTaster = 0, wenn Taster nicht gedrückt, 1 wenn gedrückt 
+//bsp: (SW = 2u)
+// PINB = 0b11111011 (Taster gedrückt)
+// ~PINB = 0b00000100 (invertiert)
+// 1 << SW = 0b00000100 (1 um 2 Stellen nach links -> = 3)
+// ~PINB & (1 << SW) = 0b00000100 (Taster UND Maske)
+// 0b00000100 >> SW = 0b00000001 (1 um 2 Stellen nach rechts -> = 1)
+
 const unsigned char seg[10] = {
     0xC0, 0xF9, 0xA4, 0xB0, 0x99, 0x92, 0x82, 0xF8, 0x80, 0x90
 };
-unsigned char Ziffer = 0;
-
-# define TASTER_PIN PINB0
-# define DEBOUNCE_COUNT 5
-
 
 int main(void)
 {
+    unsigned char Ziffer = 0;
     unsigned char tasterStatus = 0, letzterTasterStatus = 0;
-	unsigned char zeitZaehler = 0;
-	unsigned char zustand = 0; //0 = ready, 1 = Laeuft, 3 = gestoppt
-    unsigned char debounceZaehler = 0;
 
-    DDRA = 0xFF;
-    DDRD = 0xFF;
+    DDRA = 0xFF;        //Ausgang
+    DDRB = 0x00;        //Eingang
+    DDRD = 0xFF;        //Ausgang
+
     PORTD = 0xFE;         // nur A1 aktiv
-    DDRB = 0x00;          // Port B Eingang
-    PORTB = 0xFF;         // interne Pull-ups an
+    PORTB = 0xFF;         // interne Pull-ups
 
     while (1)
     {
-        //Taster gedrückt (Erkennt erst ab DEBOUNCE_COUNT aufeinanderfolgenden Abfragen, um Prellen zu vermeiden)
-	    if(!(PINB & (1 << TASTER_PIN))){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-            }
-        }
-        //Tastendruck sicher erkannt, Zustand wechseln
-        if((debounceZaehler == DEBOUNCE_COUNT) && (letzterTasterStatus == 1)){
-            zustand++;
-            if(zustand > 2) zustand = 0;
-            letzterTasterStatus = 0;
-            debounceZaehler = 0;
-        }
-        //Taster losgelassen, Tasterstatus merken nachdem Prellen abgeklungen ist
-        if((PINB & (1 << TASTER_PIN)) && (letzterTasterStatus == 0)){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-                letzterTasterStatus = 1;
-            }
-        }
+        //Taster abfragen
+        tasterStatus = MeinTaster;
 
-        if(zustand == 0) && ((Ziffer != zeitZaehler) || (Ziffer != 0)){
-            Ziffer = 0;
-            zeitZaehler = 0;
+        // Taster gedrückt nach losgelassen
+        if((tasterStatus != letzterTasterStatus) && (TasterStatus == 1)) {
+            Ziffer++;
+            if(Ziffer > 9) Ziffer = 0;
+            //Ziffer aktualisieren
+            PORTA = seg[Ziffer];
         }
-        else if(zustand == 1){
-            zeitZaehler++;
-            if(zeitZaehler >= 100){
-                zeitZaehler = 0;
-                Ziffer++;
-            }
-        }
-        //Ziffer begrenzen
-        if(Ziffer > 9) Ziffer = 0;
-        //Ziffer aktualisieren
-        PORTA = seg[Ziffer];
-        //
-        _delay_ms(10);
+        letzterTasterStatus = tasterStatus; //Tasterstatus speichern
+        _delay_ms(100); // Bestimmt auch über debounce hier
     }
 }

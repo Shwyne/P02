@@ -1,5 +1,5 @@
-//Erweiterung von P2-3.c: Zähler auf 3 Ziffern erweitert (Alle Ziffern zeigen die gleiche Zahl an)
-//PORTD für Auswahl der Ziffern (A1, A2, A3) - Active LOW
+//Erweiterung von P2-3.c: Zähler auf 3 ziffern erweitert (Alle ziffern zeigen die gleiche Zahl an)
+//PORTD für Auswahl der ziffern (A1, A2, A3) - Active LOW
 
 
 #include <avr/io.h>
@@ -11,29 +11,33 @@ const unsigned char seg[10] = {
     0xC0, 0xF9, 0xA4, 0xB0, 0x99, 0x92, 0x82, 0xF8, 0x80, 0x90
 };
 
-unsigned char Ziffern[3] = {0, 0, 0};
-unsigned char Ziffer = 0;
+unsigned char ziffer = 0;
 
-# define TASTER_PIN PINB0
-# define DEBOUNCE_COUNT 5
+
+//Taster
+#define SW 0u //Switch = unsigned int 0 ("u")
+#define MeinTaster ((~PINB & (1 << SW)) >> SW) 
 
 void updateAnzeige(void){
-    static unsigned char indexAnzeige = 0; //Aktuelle Ziffer, die angezeigt wird
-    PORTD = 0xFF; //Alle Ziffern deaktivieren
-    PORTA = seg[Ziffern[indexAnzeige]]; //Signal für Ziffer auf PORTA ausgeben
-    PORTD = ~(1 << indexAnzeige); //Aktuelle Ziffer aktivieren (Active LOW)
-    indexAnzeige++;
-    if(indexAnzeige > 2) indexAnzeige = 0; //Index auf 2 begrenzen
+    
+    static unsigned char index = 0; //Aktuelle ziffer, die angezeigt wird
+    
+    PORTD = 0xFF; //Alle ziffern deaktivieren
+    PORTA = seg[ziffer]; //Signal für ziffer auf PORTA ausgeben
+    PORTD = ~(1 << index); //Aktuelle ziffer aktivieren (Active LOW)
+    // b1111 1110 index = 0, b1111 1101 index = 1, b1111 1011 index = 2 -> A1, A2, A3 = Low = active
+    
+    index++;
+    if(index > 2) index = 0; //Index auf 2 begrenzen
+    return;
 }
     
 
 
 int main(void)
 {
-    unsigned char tasterStatus = 0, letzterTasterStatus = 0;
-	unsigned char zeitZaehler = 0;
-	unsigned char zustand = 0; //0 = ready, 1 = Laeuft, 3 = gestoppt
-    unsigned char debounceZaehler = 0;
+    //unsigned char tasterStatus = 0, letzterTasterStatus = 0;
+    unsigned char zaehler = 0; 
 
     DDRA = 0xFF;
     DDRD = 0xFF;
@@ -43,52 +47,21 @@ int main(void)
 
     while (1)
     {
-        //Taster gedrückt (Erkennt erst ab DEBOUNCE_COUNT aufeinanderfolgenden Abfragen, um Prellen zu vermeiden)
-	    if(!(PINB & (1 << TASTER_PIN))){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-            }
+        if(zaehler >= 10){
+            ziffer++;
+            if(ziffer > 9) ziffer = 0;
+            zaehler = 0; 
         }
-        //Tastendruck sicher erkannt, Zustand wechseln
-        if((debounceZaehler == DEBOUNCE_COUNT) && (letzterTasterStatus == 1)){
-            zustand++;
-            if(zustand > 2) zustand = 0;
-            letzterTasterStatus = 0;
-            debounceZaehler = 0;
-        }
-        //Taster losgelassen, Tasterstatus merken nachdem Prellen abgeklungen ist
-        if((PINB & (1 << TASTER_PIN)) && (letzterTasterStatus == 0)){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-                letzterTasterStatus = 1;
-            }
-        }
+        zaehler++;
 
-        if(zustand == 0) && ((Ziffer != zeitZaehler) || (Ziffer != 0)){
-            Ziffer = 0;
-            zeitZaehler = 0;
+        //Taster abfragen
+        /*tasterStatus = MeinTaster;
+        // Taster gedrückt nach losgelassen
+        if((tasterStatus != letzterTasterStatus) && (TasterStatus == 1)) {
         }
-        else if(zustand == 1){
-            zeitZaehler++;
-            if(zeitZaehler >= 100){
-                zeitZaehler = 0;
-                Ziffer++;
-            }
-        }
-        //Ziffer begrenzen
-        if(Ziffer > 9) Ziffer = 0;
-        //Ziffern aktualisieren
-        Ziffern[0] = Ziffer;
-        Ziffern[1] = Ziffer;
-        Ziffern[2] = Ziffer;
+        letzterTasterStatus = tasterStatus; //Tasterstatus speichern*/
+
         updateAnzeige();
-
-        _delay_ms(10);
+        _delay_ms(100);
     }
 }

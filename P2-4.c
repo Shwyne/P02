@@ -6,15 +6,20 @@
 
 #define F_CPU 1000000UL
 
+#define delay 100
+#define SchleifenProSekunde 1000 / delay
+
 const unsigned char seg[10] = {
     0xC0, 0xF9, 0xA4, 0xB0, 0x99, 0x92, 0x82, 0xF8, 0x80, 0x90
 };
 
 unsigned char Ziffern[3] = {0, 0, 0};
 uint16_t Zaehler = 0;
+uint16_t SchleifenZaehler = 0;
 
-# define TASTER_PIN PINB0
-# define DEBOUNCE_COUNT 5
+//Taster
+#define SW 0u //Switch = unsigned int 0 ("u")
+#define MeinTaster ((~PINB & (1 << SW)) >> SW) 
 
 void splitZaehlerToZiffern(void){
 
@@ -23,6 +28,10 @@ void splitZaehlerToZiffern(void){
     Ziffern[1] = (Zaehler / 10) % 10; //Zehnerstelle
     Ziffern[2] = Zaehler % 10; //Einerstelle
 
+    //E.g. 832:
+    //Ziffern[0] = 832 / 100 = 8 (abgerundet, weil char)
+    //Ziffern[1] = (832 / 10) % 10 = 83 % 10 = 3 (83 / 10 , davon der Rest)
+    //Ziffern[2] = 832 % 10 = 2 (Rest von 832/10 = 2)
     return;
 }
 
@@ -45,9 +54,7 @@ void updateAnzeige(void){
 int main(void)
 {
     unsigned char tasterStatus = 0, letzterTasterStatus = 0;
-	unsigned char zeitZaehler = 0;
 	unsigned char zustand = 0; //0 = ready, 1 = Laeuft, 3 = gestoppt
-    unsigned char debounceZaehler = 0;
 
     DDRA = 0xFF;
     DDRD = 0xFF;
@@ -57,50 +64,35 @@ int main(void)
 
     while (1)
     {
-        //Taster gedrückt (Erkennt erst ab DEBOUNCE_COUNT aufeinanderfolgenden Abfragen, um Prellen zu vermeiden)
-	    if(!(PINB & (1 << TASTER_PIN))){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-            }
-        }
-        //Tastendruck sicher erkannt, Zustand wechseln
-        if((debounceZaehler == DEBOUNCE_COUNT) && (letzterTasterStatus == 1)){
+        tasterStatus = MeinTaster;
+
+        if ((tasterSatus != letzterTasterStatus) && (tasterStatus == 1)) {
             zustand++;
             if(zustand > 2) zustand = 0;
-            letzterTasterStatus = 0;
-            debounceZaehler = 0;
         }
-        //Taster losgelassen, Tasterstatus merken nachdem Prellen abgeklungen ist
-        if((PINB & (1 << TASTER_PIN)) && (letzterTasterStatus == 0)){
-            if(debounceZaehler < DEBOUNCE_COUNT){
-                debounceZaehler++;
-            }
-            else{
-                debounceZaehler = 0;
-                letzterTasterStatus = 1;
-            }
+        letzterTasterStatus = tasterStatus; //Tasterstatus speichern
+
+        if((zustand == 0) && (Zaehler != 0)){   //Wenn Bereit-Modus und Zähler noch nicht zurückgesezt
+            Zaehler = 0;
         }
 
-        if(zustand == 0) && ((Ziffer != zeitZaehler) || (Ziffer != 0)){
-            Ziffer = 0;
-            zeitZaehler = 0;
+        else if(zustand == 1){  //Timer läuft
+            SchleifenZaehler++;     //Schleifenzähler, damit Display Multiplexed werden kann
+            if(Schleifenzaehler >= SchleifenProSekunde){ //Wenn 1 Sekunde vergangen
+                Zaehler++;  //Zähler ++
+                SchleifenZaehler = 0;   //Schleifenzähler zurücksetzen
+            }  
         }
-        else if(zustand == 1){
-            zeitZaehler++;
-            if(zeitZaehler >= 100){
-                zeitZaehler = 0;
-                Zaehler++;
-            }
-        }
-        //Ziffer begrenzen
-        if(Ziffer > 999) Ziffer = 0;
+        
+        //Max Zahl = 999
+        if(Zaehler > 999) Zaehler = 0;
+
         //Ziffern aktualisieren
         splitZaehlerToZiffern();
         updateAnzeige();
 
-        _delay_ms(10);
+
+        
+        _delay_ms(100);
     }
 }
