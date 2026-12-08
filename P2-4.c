@@ -4,9 +4,9 @@
 #include <avr/io.h>
 #include <util/delay.h>
 
-#define F_CPU 1000000UL
+// #define F_CPU 1000000UL //nicht benoetigt, da schon definiert
 
-#define delay 100
+#define delay 10
 #define SchleifenProSekunde 1000 / delay
 
 const unsigned char seg[10] = {
@@ -14,8 +14,8 @@ const unsigned char seg[10] = {
 };
 
 unsigned char Ziffern[3] = {0, 0, 0};
-uint16_t Zaehler = 0;
-uint16_t SchleifenZaehler = 0;
+uint16_t zaehler = 0;
+uint16_t schleifenZaehler = 0;
 
 //Taster
 #define SW 0u //Switch = unsigned int 0 ("u")
@@ -24,9 +24,9 @@ uint16_t SchleifenZaehler = 0;
 void splitZaehlerToZiffern(void){
 
     //Zähler in 3 Ziffern aufteilen
-    Ziffern[0] = Zaehler / 100; //Hunderterstelle
-    Ziffern[1] = (Zaehler / 10) % 10; //Zehnerstelle
-    Ziffern[2] = Zaehler % 10; //Einerstelle
+    Ziffern[0] = zaehler / 100; //Hunderterstelle
+    Ziffern[1] = (zaehler / 10) % 10; //Zehnerstelle
+    Ziffern[2] = zaehler % 10; //Einerstelle
 
     //E.g. 832:
     //Ziffern[0] = 832 / 100 = 8 (abgerundet, weil char)
@@ -54,7 +54,7 @@ void updateAnzeige(void){
 int main(void)
 {
     unsigned char tasterStatus = 0, letzterTasterStatus = 0;
-	unsigned char zustand = 0; //0 = ready, 1 = Laeuft, 3 = gestoppt
+	unsigned char zustand = 0; //0 = reset+ready, 1 = Laeuft, 3 = gestoppt
 
     DDRA = 0xFF;
     DDRD = 0xFF;
@@ -64,35 +64,38 @@ int main(void)
 
     while (1)
     {
+        //Taster abfragen, speichern, Zustand verarbeiten, speichern
         tasterStatus = MeinTaster;
-
-        if ((tasterSatus != letzterTasterStatus) && (tasterStatus == 1)) {
+        if ((tasterStatus != letzterTasterStatus) && (tasterStatus == 1)) {
             zustand++;
             if(zustand > 2) zustand = 0;
         }
         letzterTasterStatus = tasterStatus; //Tasterstatus speichern
 
-        if((zustand == 0) && (Zaehler != 0)){   //Wenn Bereit-Modus und Zähler noch nicht zurückgesezt
-            Zaehler = 0;
+        //Modus Reset+Ready, Zaehler reset, wenn nicht 0
+        if((zustand == 0) && (zaehler != 0)){   //Wenn Bereit-Modus und Zähler noch nicht zurückgesezt
+            zaehler = 0;
         }
 
+        //Modus Timer laeuft. Schleifenzaehler ermoeglicht Multiplexing
         else if(zustand == 1){  //Timer läuft
-            SchleifenZaehler++;     //Schleifenzähler, damit Display Multiplexed werden kann
-            if(Schleifenzaehler >= SchleifenProSekunde){ //Wenn 1 Sekunde vergangen
-                Zaehler++;  //Zähler ++
-                SchleifenZaehler = 0;   //Schleifenzähler zurücksetzen
+            schleifenZaehler++;     //Schleifenzähler, damit Display Multiplexed werden kann
+            if(schleifenZaehler >= SchleifenProSekunde){ //Wenn 1 Sekunde vergangen
+                zaehler++;  //Zähler ++
+                schleifenZaehler = 0;   //Schleifenzähler zurücksetzen
             }  
         }
         
-        //Max Zahl = 999
-        if(Zaehler > 999) Zaehler = 0;
+        //Max Zahl = 999 auf Display, also reset bei 1000
+        if(zaehler > 999) zaehler = 0;
 
         //Ziffern aktualisieren
         splitZaehlerToZiffern();
         updateAnzeige();
 
 
-        
-        _delay_ms(100);
+        //Delay bestimmt massgeblich die Frequenz des Multiplexings. 
+        //bspw. Delay = 10ms -> 100Hz Multiplexing
+        _delay_ms(delay);
     }
 }

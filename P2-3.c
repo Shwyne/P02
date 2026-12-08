@@ -5,7 +5,10 @@
 #include <avr/io.h>
 #include <util/delay.h>
 
-#define F_CPU 1000000UL
+// #define F_CPU 1000000UL //nicht benoetigt, da schon definiert
+
+#define delay 10
+#define SchleifenProSekunde 1000 / delay
 
 const unsigned char seg[10] = {
     0xC0, 0xF9, 0xA4, 0xB0, 0x99, 0x92, 0x82, 0xF8, 0x80, 0x90
@@ -47,7 +50,7 @@ int main(void)
 
     while (1)
     {
-        if(zaehler >= 10){
+        if(zaehler >= SchleifenProSekunde) {
             ziffer++;
             if(ziffer > 9) ziffer = 0;
             zaehler = 0; 
@@ -62,6 +65,6 @@ int main(void)
         letzterTasterStatus = tasterStatus; //Tasterstatus speichern*/
 
         updateAnzeige();
-        _delay_ms(100);
+        _delay_ms(delay);
     }
 }

@@ -5,7 +5,7 @@
 #include <avr/io.h>
 #include <util/delay.h>
 
-#define F_CPU 1000000UL
+// #define F_CPU 1000000UL //nicht benoetigt, da schon definiert
 
 //Taster
 #define SW 0u //Switch = unsigned int 0 ("u")
@@ -41,7 +41,7 @@ int main(void)
         tasterStatus = MeinTaster;
 
         // Taster gedrückt nach losgelassen
-        if((tasterStatus != letzterTasterStatus) && (TasterStatus == 1)) {
+        if((tasterStatus != letzterTasterStatus) && (tasterStatus == 1)) {
             Ziffer++;
             if(Ziffer > 9) Ziffer = 0;
             //Ziffer aktualisieren

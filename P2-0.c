@@ -2,7 +2,7 @@
 #include <avr/io.h>
 #include <util/delay.h>
 
-#define F_CPU 1000000UL
+//#define F_CPU 1000000UL //nicht benoetigt, da schon definiert
 
 int main(void){
 
